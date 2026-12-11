@@ -116,6 +116,7 @@ assert_parses_to_auth release-react \
   -o output \
   -s output.map \
   -k key.pem \
+  -k second-key.pem \
   --useHermes \
   --development \
   -m \
@@ -123,6 +124,18 @@ assert_parses_to_auth release-react \
   --noDuplicateReleaseError \
   --force \
   --no-ci-metadata \
+  --json
+
+private_key_help=$("$cli" release-react --help | grep -F -- '--privateKeyPath') \
+  || fail "release-react help has no --privateKeyPath line"
+grep -Fq '[array]' <<< "$private_key_help" \
+  || fail "release-react --privateKeyPath no longer takes one value per occurrence: $private_key_help"
+
+assert_parses_to_auth release-react \
+  -k key.pem \
+  -k second-key.pem \
+  FixtureApp \
+  ios \
   --json
 
 printf 'PASS: installed @aetherpush/cli@%s and verified the action command contract\n' "$pin"
