@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/Monoradioactivo/aetherpush-deploy-action/compare/v0.7.6...v0.8.0) (2026-12-11)
+
+
+### Features
+
+* **action:** accept more than one signing key for release-react ([#129](https://github.com/Monoradioactivo/aetherpush-deploy-action/issues/129)) ([61b0bde](https://github.com/Monoradioactivo/aetherpush-deploy-action/commit/61b0bdede2f916135d4f50022f7091cbf7d0c6fc))
+
 ## [0.7.6](https://github.com/Monoradioactivo/aetherpush-deploy-action/compare/v0.7.5...v0.7.6) (2026-12-10)
 
 
