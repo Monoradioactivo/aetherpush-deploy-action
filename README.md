@@ -75,7 +75,7 @@ so they don't belong in CI.
 | `force` | no | `false` | Skip destructive-action prompts. |
 | `api-url` | no | | Override the server URL (e.g. staging). |
 | `working-directory` | no | `.` | Run from a subdirectory (monorepos). |
-| `node-version` | no | `22` | Node version for setup-node. |
+| `node-version` | no | `22` | Node version the action installs with setup-node. The CLI and the `release-react` bundling run on it, whatever Node the workflow set up earlier, and it stays on `PATH` for later steps in the job. Signing with an ML-DSA-65 key needs 24.6.0 or newer: set `'24'`. |
 
 ### `release` only
 
@@ -98,7 +98,8 @@ so they don't belong in CI.
 | `development` | no | Build a dev bundle. |
 | `output-dir` | no | Where to write bundle and sourcemap. |
 | `sourcemap-output` | no | Sourcemap path. |
-| `private-key-path` | no | Code-signing private key. |
+| `private-key-path` | no | Code-signing private key. For more than one key, use `private-key-paths` instead. |
+| `private-key-paths` | no | Two or more code-signing private keys, one file path per line, passed to the CLI in that order. List the RSA key your installed apps hold first: the first RSA key listed signs the outer token. The step fails before the CLI runs when it finds fewer than two paths, an empty line, a missing, unreadable or empty file, two files with the same text ignoring whitespace, `private-key-path` also set, or `command` set to `release`. Added in v0.8.0; earlier versions ignore it and release unsigned. See [Sign with more than one key](#sign-with-more-than-one-key). |
 
 ## Outputs
 
@@ -175,6 +176,47 @@ and target version.
     platform: android
     deployment-name: Production
 ```
+
+### Sign with more than one key
+
+`private-key-paths` was added in v0.8.0. Earlier versions ignore it and release
+unsigned, so pin v0.8.0 or later before you use it.
+
+To sign each release with an RSA key and an ML-DSA-65 key, write both secrets to
+files in an earlier step and list the files in `private-key-paths`, one per line.
+List the RSA key your installed apps hold first: the CLI signs the outer token,
+the one installed apps check, with the first RSA key listed, and nests the other
+signatures inside it. An ML-DSA-65 key needs Node 24.6.0 or newer, so set
+`node-version: '24'` on the action. The action installs that Node itself, the CLI
+and the bundling run on it, and it stays on `PATH` for later steps in the job.
+
+```yaml
+- name: Write signing keys
+  shell: bash
+  env:
+    RSA_SIGNING_KEY: ${{ secrets.AETHER_RSA_SIGNING_KEY }}
+    MLDSA_SIGNING_KEY: ${{ secrets.AETHER_MLDSA_SIGNING_KEY }}
+  run: |
+    printf '%s\n' "$RSA_SIGNING_KEY" > "$RUNNER_TEMP/rsa.pem"
+    printf '%s\n' "$MLDSA_SIGNING_KEY" > "$RUNNER_TEMP/mldsa.pem"
+# x-release-please-start-version
+- uses: Monoradioactivo/aetherpush-deploy-action@v0.7.6
+# x-release-please-end
+  with:
+    access-key: ${{ secrets.AETHER_ACCESS_KEY }}
+    app-name: MyApp-Android
+    command: release-react
+    platform: android
+    node-version: '24'
+    private-key-paths: |
+      ${{ runner.temp }}/rsa.pem
+      ${{ runner.temp }}/mldsa.pem
+```
+
+List file paths, never `${{ secrets.* }}` values. An empty secret then leaves an
+empty file, and the step fails before anything is uploaded. Avoid path expressions
+that could resolve to nothing: with three or more keys, an empty last line cannot
+be told apart from no line, so that key would be left out.
 
 ### Multi-environment: staging on PR, production on push
 

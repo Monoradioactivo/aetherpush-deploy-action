@@ -26,7 +26,11 @@ inputs:
     default: 'release-react'
 
   node-version:
-    description: 'Node.js version installed by setup-node. The CLI requires Node 22 or newer.'
+    description: |
+      Node.js version the action installs with setup-node. The CLI and the bundling for
+      `release-react` run on it, whatever Node the workflow set up earlier, and it stays on
+      `PATH` for later steps in the job. The CLI requires Node 22 or newer. Signing with an
+      ML-DSA-65 key requires Node 24.6.0 or newer: set `'24'`.
     required: false
     default: '22'
 
@@ -154,7 +158,20 @@ inputs:
     default: ''
 
   private-key-path:
-    description: '`release-react` only. Path to the private key for code signing.'
+    description: '`release-react` only. Path to the private key for code signing. For more than one key, use `private-key-paths` instead.'
+    required: false
+    default: ''
+
+  private-key-paths:
+    description: |
+      `release-react` only. Paths to two or more private keys for code signing, one per line, each
+      passed to the CLI as its own `-k` in the order listed. The first RSA key listed signs the outer
+      token that installed apps check, so list the RSA key your apps hold first. An ML-DSA-65 key
+      needs `node-version: '24'`. The step fails before the CLI runs when it finds fewer than two
+      paths, an empty line, a missing, unreadable or empty file, two files with the same text
+      ignoring whitespace, `private-key-path` also set, or `command` set to `release`. List literal
+      file paths rather than expressions that could resolve to nothing. Added in v0.8.0; earlier
+      versions ignore this input and release unsigned.
     required: false
     default: ''
 
@@ -284,6 +301,7 @@ runs:
         OUTPUT_DIR: ${{ inputs.output-dir }}
         SOURCEMAP_OUTPUT: ${{ inputs.sourcemap-output }}
         PRIVATE_KEY_PATH: ${{ inputs.private-key-path }}
+        PRIVATE_KEY_PATHS: ${{ inputs.private-key-paths }}
         USE_HERMES: ${{ inputs.use-hermes }}
         DEVELOPMENT: ${{ inputs.development }}
       run: bash "$AETHER_ACTION_PATH/scripts/run-aether.sh"

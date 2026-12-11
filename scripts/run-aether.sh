@@ -15,8 +15,62 @@ RELEASE_JSON_TMP="$RELEASE_JSON.tmp"
 
 cd "$WORKING_DIR" || { echo "::error::working-directory '$WORKING_DIR' does not exist."; exit 1; }
 
+key_count=0
+
+add_key_paths() {
+  local raw="${PRIVATE_KEY_PATHS//$'\r'/}"
+  raw="${raw%$'\n'}"
+  local line line_number=0 previous previous_line
+  local key_lines=()
+  while IFS= read -r line; do
+    line_number=$((line_number + 1))
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
+    if [ -z "$line" ]; then
+      echo "::error::Line $line_number of 'private-key-paths' is empty. Each line must name one signing key file; an expression that resolved to nothing leaves an empty line."
+      exit 1
+    fi
+    if [ ! -f "$line" ]; then
+      echo "::error::Signing key file '$line' (line $line_number of 'private-key-paths') does not exist or is not a regular file."
+      exit 1
+    fi
+    if [ ! -r "$line" ]; then
+      echo "::error::Signing key file '$line' (line $line_number of 'private-key-paths') is not readable."
+      exit 1
+    fi
+    if ! grep -q -e '[^[:space:]]' -- "$line"; then
+      echo "::error::Signing key file '$line' (line $line_number of 'private-key-paths') is empty. Check the secret written to it."
+      exit 1
+    fi
+    if [ "$key_count" -gt 0 ]; then
+      for previous_line in "${key_lines[@]}"; do
+        previous="${previous_line#*:}"
+        if [ "$(LC_ALL=C tr -d '[:space:]' < "$line")" = "$(LC_ALL=C tr -d '[:space:]' < "$previous")" ]; then
+          echo "::error::Lines ${previous_line%%:*} and $line_number of 'private-key-paths' hold the same signing key."
+          exit 1
+        fi
+      done
+    fi
+    key_lines+=("$line_number:$line")
+    key_count=$((key_count + 1))
+    args+=(-k "$line")
+  done <<< "$raw"
+  if [ "$key_count" -lt 2 ]; then
+    echo "::error::Input 'private-key-paths' needs at least two paths, one per line, and found $key_count. For a single key use 'private-key-path'."
+    exit 1
+  fi
+  echo "::notice::Signing with $key_count keys from 'private-key-paths'. The first RSA key listed signs the outer token."
+}
+
 case "$COMMAND" in
   release)
+    if [ -n "$PRIVATE_KEY_PATHS" ]; then
+      echo "::error::Input 'private-key-paths' applies to 'release-react' only. Remove it, or set command to 'release-react'."
+      exit 1
+    fi
+    if [ -n "$PRIVATE_KEY_PATH" ]; then
+      echo "::warning::Input 'private-key-path' applies to 'release-react' only. The action does not pass it to the CLI for 'release'."
+    fi
     if [ -z "$UPDATE_PATH" ]; then
       echo "::error::Input 'update-contents-path' is required when command is 'release'"
       exit 1
@@ -46,6 +100,10 @@ case "$COMMAND" in
       echo "::error::Input 'platform' must be 'ios' or 'android', got '$PLATFORM'"
       exit 1
     fi
+    if [ -n "$PRIVATE_KEY_PATH" ] && [ -n "$PRIVATE_KEY_PATHS" ]; then
+      echo "::error::Set either 'private-key-path' or 'private-key-paths', not both. Move the 'private-key-path' value into 'private-key-paths', on the line where its key should sign."
+      exit 1
+    fi
     args=("$APP_NAME" "$PLATFORM")
     args+=(-d "$DEPLOYMENT_NAME" -r "$ROLLOUT")
     [ -n "$DESCRIPTION" ] && args+=(--description "$DESCRIPTION")
@@ -57,6 +115,7 @@ case "$COMMAND" in
     [ -n "$OUTPUT_DIR" ] && args+=(-o "$OUTPUT_DIR")
     [ -n "$SOURCEMAP_OUTPUT" ] && args+=(-s "$SOURCEMAP_OUTPUT")
     [ -n "$PRIVATE_KEY_PATH" ] && args+=(-k "$PRIVATE_KEY_PATH")
+    [ -n "$PRIVATE_KEY_PATHS" ] && add_key_paths
     case "$(printf '%s' "$USE_HERMES" | tr '[:upper:]' '[:lower:]')" in
       true) args+=(--useHermes) ;;
       false) args+=(--useHermes=false) ;;
