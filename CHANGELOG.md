@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.2](https://github.com/Monoradioactivo/aetherpush-deploy-action/compare/v0.8.1...v0.8.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** update dependency @aetherpush/cli to v0.17.3 ([#133](https://github.com/Monoradioactivo/aetherpush-deploy-action/issues/133)) ([1362d96](https://github.com/Monoradioactivo/aetherpush-deploy-action/commit/1362d963f12b17a53cb89e2675e0a22c2c9ecfc5))
+
 ## [0.8.1](https://github.com/Monoradioactivo/aetherpush-deploy-action/compare/v0.8.0...v0.8.1) (2026-12-12)
 
 
